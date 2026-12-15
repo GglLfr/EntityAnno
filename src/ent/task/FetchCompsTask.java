@@ -25,20 +25,28 @@ public abstract class FetchCompsTask extends DefaultTask{
     /** @return {@code type} property of {@code version.properties}. */
     public abstract @Input Property<String> getMindustryType();
 
+    /** @return The authentication token to pass to GitHub API, if provided. */
+    public abstract @Internal Property<String> getToken();
+
     /** @return The directory containing the unprocessed entity component source files. */
     public abstract @OutputDirectory DirectoryProperty getOutputDirectory();
 
     protected abstract @Inject FileSystemOperations getFileSystemOperations();
 
     @Inject
-    public FetchCompsTask(ProjectLayout layout){
+    public FetchCompsTask(ProjectLayout layout, ProviderFactory providers){
         getOutputDirectory().convention(layout.getBuildDirectory().dir("fetched-raw"));
+        getToken().convention(providers.environmentVariable("GITHUB_TOKEN"));
     }
 
-    private static <T, B, E extends Exception> T get(HttpClient http, BodyHandler<B> handler, String uri, Get<T, B, E> get) throws Exception{
-        var request = HttpRequest.newBuilder(URI.create(uri)).GET().build();
-        var response = http.send(request, handler);
+    private static <T, B, E extends Exception> T get(HttpClient http, BodyHandler<B> handler, String uri, @Nullable String token, Get<T, B, E> get) throws Exception{
+        var target = URI.create(uri);
+        var builder = HttpRequest.newBuilder(target).GET();
+        if(token != null && !token.isBlank() && "https".equalsIgnoreCase(target.getScheme()) && "api.github.com".equalsIgnoreCase(target.getHost())){
+            builder.header("Authorization", "Bearer " + token);
+        }
 
+        var response = http.send(builder.build(), handler);
         var in = response.body();
         try{
             if(response.statusCode() != 200)
@@ -54,6 +62,7 @@ public abstract class FetchCompsTask extends DefaultTask{
     public void fetch(){
         var mindustryVersion = getMindustryVersion().get();
         var mindustryType = getMindustryType().get();
+        var token = getToken().getOrNull();
 
         var out = getOutputDirectory().get().getAsFile();
         getFileSystemOperations().delete(spec -> spec.delete(out));
@@ -70,7 +79,7 @@ public abstract class FetchCompsTask extends DefaultTask{
             case "official" -> String.format("v%s", mindustryVersion);
             case "bleeding-edge" -> {
                 try{
-                    yield get(http, BodyHandlers.ofString(), String.format("https://api.github.com/repos/Anuken/MindustryBuilds/releases/tags/%s", mindustryVersion),
+                    yield get(http, BodyHandlers.ofString(), String.format("https://api.github.com/repos/Anuken/MindustryBuilds/releases/tags/%s", mindustryVersion), token,
                         in -> Jval.read(in).getString("body").trim()
                     );
                 }catch(Exception e){
@@ -85,13 +94,13 @@ public abstract class FetchCompsTask extends DefaultTask{
         var count = new AtomicInteger(0);
 
         try{
-            get(http, BodyHandlers.ofString(), String.format("https://api.github.com/repos/Anuken/Mindustry/contents/core/src/mindustry/entities/comp?ref=%s", version), in -> {
+            get(http, BodyHandlers.ofString(), String.format("https://api.github.com/repos/Anuken/Mindustry/contents/core/src/mindustry/entities/comp?ref=%s", version), token, in -> {
                 var list = Jval.read(in).asArray();
                 for(var val : list){
                     var name = val.getString("name");
                     exec.submit(() -> {
                         try{
-                            get(http, BodyHandlers.ofString(), val.getString("download_url"), comp -> Files.writeString(outPath.resolve(name), comp));
+                            get(http, BodyHandlers.ofString(), val.getString("download_url"), token, comp -> Files.writeString(outPath.resolve(name), comp));
                             count.incrementAndGet();
                         }catch(Exception e){
                             error.complete(new GradleException(String.format("Couldn't download `%s`", name), e));
