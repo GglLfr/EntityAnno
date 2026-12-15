@@ -12,7 +12,7 @@ import java.nio.file.*;
 
 /** {@code :processComps} task, processes Mindustry component sources as EntityAnno template inputs. */
 public abstract class ProcessCompsTask extends DefaultTask{
-    /** @return {@link FetchCompsTask#getOutputDirectory()}. */
+    /** @return {@link ExtractCompsTask#getOutputDirectory()}. */
     public abstract @InputFiles @PathSensitive(PathSensitivity.RELATIVE) ConfigurableFileCollection getSources();
 
     /** @return {@link EntityAnnoExtension#getFetchPackage()}. */

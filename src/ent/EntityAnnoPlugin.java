@@ -48,17 +48,16 @@ public class EntityAnnoPlugin implements Plugin<Project>{
             throw new GradleException("Couldn't read `version.properties`", e);
         }
 
-        var fetchComps = tasks.register("fetchComps", FetchCompsTask.class, t -> {
-            t.setDescription("Fetches Mindustry raw entity sources.");
+        var extractComps = tasks.register("extractComps", ExtractCompsTask.class, t -> {
+            t.setDescription("Extracts Mindustry raw entity sources.");
 
             t.getMindustryVersion().set(mindustryVersion);
             t.getMindustryType().set(mindustryType);
         });
-
         var processComps = tasks.register("processComps", ProcessCompsTask.class, t -> {
             t.setDescription("Processes Mindustry raw entity sources into a vanilla-source for EntityAnno.");
 
-            t.getSources().from(fetchComps.flatMap(FetchCompsTask::getOutputDirectory));
+            t.getSources().from(extractComps.flatMap(ExtractCompsTask::getOutputDirectory));
             t.getFetchPackage().set(fetchPackage);
         });
 
