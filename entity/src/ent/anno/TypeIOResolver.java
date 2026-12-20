@@ -18,13 +18,13 @@ import static javax.lang.model.type.TypeKind.*;
  */
 public class TypeIOResolver{
     public static ClassSerializer resolve(EntityProcessor proc){
-        var serializer = new ClassSerializer(
+        var out = new ClassSerializer(
             Seq.<ClassSymbol>with(proc.with(TypeIOHandler.class)).add(proc.conv(TypeIO.class)),
             new ObjectMap<>(), new ObjectMap<>(), new ObjectMap<>(), new ObjectMap<>()
         );
 
-        serializer.handlers.sort(Structs.comparing(t -> t.name));
-        for(var handler : serializer.handlers){
+        out.handlers.sort(Structs.comparing(t -> t.name));
+        for(var handler : out.handlers){
             for(var e : handler.getEnclosedElements()){
                 if(!(e instanceof MethodSymbol m)) continue;
 
@@ -40,17 +40,17 @@ public class TypeIOResolver{
                     ClassSymbol w = proc.conv(Writes.class), r = proc.conv(Reads.class);
 
                     if(size == 2 && proc.same(f, w)){
-                        (sig.endsWith("Net") ? serializer.netWriters : serializer.writers).put(fixName(params.get(1).type.toString()), sig);
+                        (sig.endsWith("Net") ? out.netWriters : out.writers).put(fixName(params.get(1).type.toString()), sig);
                     }else if(size == 1 && proc.same(f, r) && !isVoid){
-                        serializer.readers.put(ret, sig);
+                        out.readers.put(ret, sig);
                     }else if(size == 2 && proc.same(f, r) && !isVoid && proc.same(m.getReturnType(), params.get(1).type)){
-                        serializer.mutatorReaders.put(ret, sig);
+                        out.mutatorReaders.put(ret, sig);
                     }
                 }
             }
         }
 
-        return serializer;
+        return out;
     }
 
     public static class ClassSerializer{

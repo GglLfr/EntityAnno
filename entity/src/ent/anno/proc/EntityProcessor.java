@@ -37,7 +37,7 @@ public class EntityProcessor extends BaseProcessor{
         return priority == null ? 0 : priority.value();
     }), Structs.comparing(BaseProcessor::name));
 
-    public Fi revDir, cacheDir;
+    protected Fi revDir, cacheDir;
 
     protected ObjectMap<String, ClassSymbol> comps = new ObjectMap<>();
     protected ObjectMap<String, ClassSymbol> inters = new ObjectMap<>();
