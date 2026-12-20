@@ -37,7 +37,7 @@ public class EntityProcessor extends BaseProcessor{
         return priority == null ? 0 : priority.value();
     }), Structs.comparing(BaseProcessor::name));
 
-    protected Fi revDir, cacheDir;
+    public Fi revDir, cacheDir;
 
     protected ObjectMap<String, ClassSymbol> comps = new ObjectMap<>();
     protected ObjectMap<String, ClassSymbol> inters = new ObjectMap<>();
@@ -1068,6 +1068,7 @@ public class EntityProcessor extends BaseProcessor{
                         }
                     }
 
+                    for(var handler : serializer.handlers) def.builder.addOriginatingElement(handler);
                     write(def.builder, imports);
                 }
 
@@ -1288,7 +1289,8 @@ public class EntityProcessor extends BaseProcessor{
             fName(EntityComponent.class),
             fName(EntityBaseComponent.class),
             fName(EntityDef.class),
-            fName(EntityPoint.class)
+            fName(EntityPoint.class),
+            fName(TypeIOHandler.class)
         );
     }
 

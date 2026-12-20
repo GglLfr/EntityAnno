@@ -1,9 +1,11 @@
 package ent.anno;
 
 import arc.struct.*;
+import arc.util.*;
 import arc.util.io.*;
 import com.sun.tools.javac.code.Symbol.*;
 import ent.anno.Annotations.*;
+import ent.anno.proc.*;
 import mindustry.io.*;
 
 import static ent.anno.BaseProcessor.*;
@@ -15,11 +17,14 @@ import static javax.lang.model.type.TypeKind.*;
  * @author Anuke
  */
 public class TypeIOResolver{
-    public static ClassSerializer resolve(BaseProcessor proc){
-        var out = new ClassSerializer(new ObjectMap<>(), new ObjectMap<>(), new ObjectMap<>(), new ObjectMap<>());
+    public static ClassSerializer resolve(EntityProcessor proc){
+        var serializer = new ClassSerializer(
+            Seq.<ClassSymbol>with(proc.with(TypeIOHandler.class)).add(proc.conv(TypeIO.class)),
+            new ObjectMap<>(), new ObjectMap<>(), new ObjectMap<>(), new ObjectMap<>()
+        );
 
-        var handlers = Seq.with(proc.<ClassSymbol>with(TypeIOHandler.class)).add(proc.conv(TypeIO.class));
-        for(var handler : handlers){
+        serializer.handlers.sort(Structs.comparing(t -> t.name));
+        for(var handler : serializer.handlers){
             for(var e : handler.getEnclosedElements()){
                 if(!(e instanceof MethodSymbol m)) continue;
 
@@ -35,23 +40,25 @@ public class TypeIOResolver{
                     ClassSymbol w = proc.conv(Writes.class), r = proc.conv(Reads.class);
 
                     if(size == 2 && proc.same(f, w)){
-                        (sig.endsWith("Net") ? out.netWriters : out.writers).put(fixName(params.get(1).type.toString()), sig);
+                        (sig.endsWith("Net") ? serializer.netWriters : serializer.writers).put(fixName(params.get(1).type.toString()), sig);
                     }else if(size == 1 && proc.same(f, r) && !isVoid){
-                        out.readers.put(ret, sig);
+                        serializer.readers.put(ret, sig);
                     }else if(size == 2 && proc.same(f, r) && !isVoid && proc.same(m.getReturnType(), params.get(1).type)){
-                        out.mutatorReaders.put(ret, sig);
+                        serializer.mutatorReaders.put(ret, sig);
                     }
                 }
             }
         }
 
-        return out;
+        return serializer;
     }
 
     public static class ClassSerializer{
-        public ObjectMap<String, String> writers, readers, mutatorReaders, netWriters;
+        public final Seq<ClassSymbol> handlers;
+        public final ObjectMap<String, String> writers, readers, mutatorReaders, netWriters;
 
-        public ClassSerializer(ObjectMap<String, String> writers, ObjectMap<String, String> readers, ObjectMap<String, String> mutatorReaders, ObjectMap<String, String> netWriters){
+        public ClassSerializer(Seq<ClassSymbol> handlers, ObjectMap<String, String> writers, ObjectMap<String, String> readers, ObjectMap<String, String> mutatorReaders, ObjectMap<String, String> netWriters){
+            this.handlers = handlers;
             this.writers = writers;
             this.readers = readers;
             this.mutatorReaders = mutatorReaders;
